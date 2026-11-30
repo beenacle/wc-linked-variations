@@ -6,7 +6,7 @@ Tested up to: 6.9
 Requires PHP: 7.4
 WC requires at least: 6.0
 WC tested up to: 10.6.2
-Stable tag: 1.2.8
+Stable tag: 1.2.9
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,6 +44,14 @@ Yes. When creating a group, select multiple attributes and the plugin will rende
 Yes. Use the `[wclv_links]` shortcode inside any page builder element.
 
 == Changelog ==
+
+= 1.2.9 =
+* Database: the plugin now records its schema version and creates or updates its table automatically on the next page load after an update, instead of only on activation. On multisite, each site gets its table the first time it loads the plugin (previously only the site where it was activated did), and a deleted site's table is dropped with it
+* Uninstall: now cleans up every site on a network, also removes trashed groups, and deletes all plugin options
+* Accessibility: switcher rows are labelled for screen readers (a real label for the dropdown, a labelled group for buttons and swatches), the current option is marked with `aria-current`, and out-of-stock options announce "Out of stock"
+* Security: taxonomy-based groups only accept product taxonomies, both when saving and when searching terms
+* Admin: translated strings in the groups list columns are escaped
+* Requires WordPress 5.9 or later (the built-in updater relies on a function WordPress 5.9 provides for PHP 7.4)
 
 = 1.2.8 =
 * Switcher: a value with no exact match for the current selection is now shown instead of hidden, linking to the closest match (the product sharing the most of the current values, with earlier attributes taking priority and in-stock products preferred). These options get a dashed border (`wclv-btn--closest` / `wclv-img-swatch--closest`). Return false from the new `wclv_link_closest_match` filter to hide them as before
