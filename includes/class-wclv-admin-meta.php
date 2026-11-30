@@ -84,6 +84,17 @@ class WCLV_Admin_Meta {
 		);
 	}
 
+	/**
+	 * Product taxonomies a group can resolve its products from.
+	 *
+	 * @return WP_Taxonomy[] Keyed by taxonomy name.
+	 */
+	public static function get_selectable_taxonomies() {
+		$taxonomies = get_object_taxonomies( 'product', 'objects' );
+		unset( $taxonomies['product_type'], $taxonomies['product_visibility'] );
+		return $taxonomies;
+	}
+
 	/* ── Product Selection Meta Box ────────────────────────────────── */
 
 	public static function render_products_box( $post ) {
@@ -142,11 +153,7 @@ class WCLV_Admin_Meta {
 				<select id="wclv_taxonomy" name="wclv_taxonomy" style="width:100%">
 					<option value=""><?php esc_html_e( '— Select taxonomy —', 'wc-linked-variations' ); ?></option>
 					<?php
-					$taxonomies = get_object_taxonomies( 'product', 'objects' );
-					foreach ( $taxonomies as $tax ) {
-						if ( 'product_type' === $tax->name || 'product_visibility' === $tax->name ) {
-							continue;
-						}
+					foreach ( self::get_selectable_taxonomies() as $tax ) {
 						printf(
 							'<option value="%s" %s>%s</option>',
 							esc_attr( $tax->name ),
@@ -273,10 +280,15 @@ class WCLV_Admin_Meta {
 			return;
 		}
 
+		$taxonomy = isset( $_POST['wclv_taxonomy'] ) ? sanitize_text_field( wp_unslash( $_POST['wclv_taxonomy'] ) ) : '';
+		if ( ! isset( self::get_selectable_taxonomies()[ $taxonomy ] ) ) {
+			$taxonomy = '';
+		}
+
 		$data = array(
 			'product_source' => isset( $_POST['wclv_product_source'] ) ? sanitize_text_field( wp_unslash( $_POST['wclv_product_source'] ) ) : 'manual',
 			'product_ids'    => isset( $_POST['wclv_product_ids'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['wclv_product_ids'] ) ) : array(),
-			'taxonomy'       => isset( $_POST['wclv_taxonomy'] ) ? sanitize_text_field( wp_unslash( $_POST['wclv_taxonomy'] ) ) : '',
+			'taxonomy'       => $taxonomy,
 			'taxonomy_terms' => isset( $_POST['wclv_taxonomy_terms'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['wclv_taxonomy_terms'] ) ) : array(),
 			'attributes'     => isset( $_POST['wclv_attributes'] ) ? array_map( 'sanitize_text_field', (array) wp_unslash( $_POST['wclv_attributes'] ) ) : array(),
 			'show_image'     => isset( $_POST['wclv_show_image'] ) ? 1 : 0,

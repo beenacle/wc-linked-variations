@@ -101,18 +101,25 @@ class WCLV_Frontend {
 				continue;
 			}
 
+			$label_id   = wp_unique_id( 'wclv-label-' );
+			$control_id = wp_unique_id( 'wclv-select-' );
+
 			echo '<div class="wclv-row">';
-			echo '<label class="wclv-label">' . esc_html( $label ) . '</label>';
+			if ( 'dropdown' === $style ) {
+				echo '<label class="wclv-label" id="' . esc_attr( $label_id ) . '" for="' . esc_attr( $control_id ) . '">' . esc_html( $label ) . '</label>';
+			} else {
+				echo '<label class="wclv-label" id="' . esc_attr( $label_id ) . '">' . esc_html( $label ) . '</label>';
+			}
 
 			switch ( $style ) {
 				case 'dropdown':
-					self::render_dropdown( $options, $use_images );
+					self::render_dropdown( $options, $use_images, $control_id );
 					break;
 				case 'image':
-					self::render_images( $options );
+					self::render_images( $options, $label_id );
 					break;
 				default:
-					self::render_buttons( $options, $use_images );
+					self::render_buttons( $options, $use_images, $label_id );
 					break;
 			}
 
@@ -420,7 +427,7 @@ class WCLV_Frontend {
 	/**
 	 * Modifier classes and link state shared by the button and image styles.
 	 *
-	 * @return array{classes:string[],linked:bool}
+	 * @return array{classes:string[],linked:bool,active:bool}
 	 */
 	private static function option_state( $opt, $base ) {
 		$classes = array( $base );
@@ -444,27 +451,36 @@ class WCLV_Frontend {
 		return array(
 			'classes' => $classes,
 			'linked'  => $linked,
+			'active'  => (bool) $opt['is_active'],
 		);
 	}
 
-	private static function render_buttons( $options, $use_images ) {
-		echo '<div class="wclv-options wclv-options--buttons">';
-		foreach ( $options as $opt ) {
-			$state   = self::option_state( $opt, 'wclv-btn' );
-			$classes = $state['classes'];
+	/**
+	 * Screen-reader text for states shown only visually.
+	 */
+	private static function sr_state_text( $opt ) {
+		return $opt['in_stock'] ? '' : '<span class="wclv-sr-only"> (' . esc_html__( 'Out of stock', 'wc-linked-variations' ) . ')</span>';
+	}
 
-			$html = '';
-			if ( ! $state['linked'] ) {
-				$html .= '<span class="' . esc_attr( implode( ' ', $classes ) ) . '">';
-			} else {
-				$html .= '<a href="' . esc_url( $opt['url'] ) . '" class="' . esc_attr( implode( ' ', $classes ) ) . '">';
-			}
+	private static function open_tag( $state, $url, $extra = '' ) {
+		$attrs = ' class="' . esc_attr( implode( ' ', $state['classes'] ) ) . '"' . $extra;
+		if ( $state['linked'] ) {
+			return '<a href="' . esc_url( $url ) . '"' . $attrs . '>';
+		}
+		return '<span' . $attrs . ( $state['active'] ? ' aria-current="true"' : '' ) . '>';
+	}
+
+	private static function render_buttons( $options, $use_images, $label_id ) {
+		echo '<div class="wclv-options wclv-options--buttons" role="group" aria-labelledby="' . esc_attr( $label_id ) . '">';
+		foreach ( $options as $opt ) {
+			$state = self::option_state( $opt, 'wclv-btn' );
+			$html  = self::open_tag( $state, $opt['url'] );
 
 			if ( $use_images && $opt['thumbnail_url'] ) {
 				$html .= '<img src="' . esc_url( $opt['thumbnail_url'] ) . '" alt="' . esc_attr( $opt['term_name'] ) . '" class="wclv-btn__img">';
 			}
 
-			$html .= '<span class="wclv-btn__label">' . esc_html( $opt['term_name'] ) . '</span>';
+			$html .= '<span class="wclv-btn__label">' . esc_html( $opt['term_name'] ) . '</span>' . self::sr_state_text( $opt );
 
 			$html .= $state['linked'] ? '</a>' : '</span>';
 
@@ -473,9 +489,9 @@ class WCLV_Frontend {
 		echo '</div>';
 	}
 
-	private static function render_dropdown( $options, $use_images ) {
+	private static function render_dropdown( $options, $use_images, $control_id ) {
 		echo '<div class="wclv-options wclv-options--dropdown">';
-		echo '<select class="wclv-select">';
+		echo '<select class="wclv-select" id="' . esc_attr( $control_id ) . '">';
 		foreach ( $options as $opt ) {
 			$disabled = ( ! $opt['in_stock'] && ! self::links_out_of_stock( $opt ) ) ? ' disabled' : '';
 			$selected = $opt['is_active'] ? ' selected' : '';
@@ -496,21 +512,18 @@ class WCLV_Frontend {
 		echo '</div>';
 	}
 
-	private static function render_images( $options ) {
-		echo '<div class="wclv-options wclv-options--images">';
+	private static function render_images( $options, $label_id ) {
+		echo '<div class="wclv-options wclv-options--images" role="group" aria-labelledby="' . esc_attr( $label_id ) . '">';
 		foreach ( $options as $opt ) {
-			$state   = self::option_state( $opt, 'wclv-img-swatch' );
-			$classes = $state['classes'];
-
-			$tag = $state['linked'] ? 'a' : 'span';
-			$href = ( 'a' === $tag ) ? ' href="' . esc_url( $opt['url'] ) . '"' : '';
-
-			$html  = '<' . $tag . $href . ' class="' . esc_attr( implode( ' ', $classes ) ) . '" title="' . esc_attr( $opt['term_name'] ) . '">';
+			$state = self::option_state( $opt, 'wclv-img-swatch' );
+			$tag   = $state['linked'] ? 'a' : 'span';
+			$html  = self::open_tag( $state, $opt['url'], ' title="' . esc_attr( $opt['term_name'] ) . '"' );
 			if ( $opt['thumbnail_url'] ) {
 				$html .= '<img src="' . esc_url( $opt['thumbnail_url'] ) . '" alt="' . esc_attr( $opt['term_name'] ) . '">';
 			} else {
 				$html .= '<span class="wclv-img-swatch__label">' . esc_html( $opt['term_name'] ) . '</span>';
 			}
+			$html .= self::sr_state_text( $opt );
 			$html .= '</' . $tag . '>';
 
 			echo wp_kses_post( apply_filters( 'wclv_option_html', $html, $opt ) );
