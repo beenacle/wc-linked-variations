@@ -128,7 +128,10 @@ class WCLV_Frontend {
 	 * Build the array of selectable options for one attribute row.
 	 *
 	 * Each option:
-	 *   term_name, term_slug, product_id, url, is_active, in_stock, thumbnail_url, menu_order
+	 *   term_name, term_slug, product_id, url, is_active, is_exact, in_stock, thumbnail_url, menu_order
+	 *
+	 * is_exact is false when no product has this value together with all of the
+	 * current product's other values, and the option links to the closest match.
 	 */
 	private static function build_options( $attribute_slug, $all_attributes, $current_attrs, $products, $current_id, $term_map ) {
 		$seen    = array();
@@ -148,17 +151,29 @@ class WCLV_Frontend {
 
 			// The current product's own value is active regardless of which product in the group carries it first.
 			$is_active = isset( $current_attrs[ $attribute_slug ] ) && $term->slug === $current_attrs[ $attribute_slug ];
+			$is_exact  = true;
 
 			if ( $is_active ) {
 				$pid     = $current_id;
 				$product = isset( $products[ $current_id ] ) ? $products[ $current_id ] : $product;
 			} else {
-				$target = self::find_matching_product( $attribute_slug, $term->slug, $all_attributes, $current_attrs, $products, $term_map );
-				if ( ! $target ) {
+				$match = self::find_matching_product( $attribute_slug, $term->slug, $all_attributes, $current_attrs, $products, $term_map );
+
+				/**
+				 * Filter whether a value with no exact match for the current product's
+				 * other values is still offered, linking to the closest match. Return
+				 * false to hide such values, as before 1.2.8.
+				 *
+				 * @param bool    $link           Whether to offer the closest match.
+				 * @param string  $attribute_slug The attribute taxonomy.
+				 * @param WP_Term $term           The value being offered.
+				 */
+				if ( ! $match || ( ! $match['exact'] && ! apply_filters( 'wclv_link_closest_match', true, $attribute_slug, $term ) ) ) {
 					continue;
 				}
-				$pid     = $target->get_id();
-				$product = $target;
+				$pid      = $match['product']->get_id();
+				$product  = $match['product'];
+				$is_exact = $match['exact'];
 			}
 
 			$url       = apply_filters( 'wclv_product_link', get_permalink( $pid ), $pid, $attribute_slug );
@@ -173,6 +188,7 @@ class WCLV_Frontend {
 				'product_id'    => $pid,
 				'url'           => $url,
 				'is_active'     => $is_active,
+				'is_exact'      => $is_exact,
 				'in_stock'      => $in_stock,
 				'thumbnail_url' => $thumb_url ?: '',
 				'menu_order'    => self::get_term_menu_order( (int) $term->term_id, $attribute_slug ),
@@ -263,51 +279,56 @@ class WCLV_Frontend {
 	}
 
 	/**
-	 * Given the attribute we're switching, find the product that matches
-	 * all the *other* current attribute values but has the desired term
-	 * for the switching attribute.
+	 * Find the product to link to for a value of the attribute being switched.
+	 *
+	 * Prefers a product with the desired value that also has all of the current
+	 * product's other values (an exact match, as a variable product would).
+	 * Otherwise returns the closest match: the product sharing the most of those
+	 * values, where earlier attributes in the group's order count for more than
+	 * all later ones combined, then in-stock before out-of-stock, then group order.
+	 *
+	 * @return array{product:WC_Product,exact:bool}|null Null when no product has the value.
 	 */
 	private static function find_matching_product( $switching_attr, $desired_term_slug, $all_attributes, $current_attrs, $products, $term_map ) {
+		$others = array_values( array_diff( $all_attributes, array( $switching_attr ) ) );
+		$best   = null;
+
 		foreach ( $products as $pid => $product ) {
-			$p_terms = self::terms_for( $term_map, $pid, $switching_attr );
-			if ( empty( $p_terms ) ) {
+			$p_slugs = wp_list_pluck( self::terms_for( $term_map, $pid, $switching_attr ), 'slug' );
+			if ( ! in_array( $desired_term_slug, $p_slugs, true ) ) {
 				continue;
 			}
 
-			$has_desired = false;
-			foreach ( $p_terms as $t ) {
-				if ( $t->slug === $desired_term_slug ) {
-					$has_desired = true;
-					break;
-				}
-			}
-			if ( ! $has_desired ) {
-				continue;
-			}
-
-			$matches_others = true;
-			foreach ( $all_attributes as $attr_slug ) {
-				if ( $attr_slug === $switching_attr ) {
-					continue;
-				}
-				$other_terms = self::terms_for( $term_map, $pid, $attr_slug );
-				if ( empty( $other_terms ) ) {
-					$matches_others = false;
-					break;
-				}
-				$other_slugs = wp_list_pluck( $other_terms, 'slug' );
-				if ( ! isset( $current_attrs[ $attr_slug ] ) || ! in_array( $current_attrs[ $attr_slug ], $other_slugs, true ) ) {
-					$matches_others = false;
-					break;
+			$score   = 0;
+			$matched = 0;
+			foreach ( $others as $position => $attr_slug ) {
+				$other_slugs = wp_list_pluck( self::terms_for( $term_map, $pid, $attr_slug ), 'slug' );
+				if ( isset( $current_attrs[ $attr_slug ] ) && in_array( $current_attrs[ $attr_slug ], $other_slugs, true ) ) {
+					$score += 1 << ( count( $others ) - $position );
+					$matched++;
 				}
 			}
 
-			if ( $matches_others ) {
-				return $product;
+			if ( count( $others ) === $matched ) {
+				return array(
+					'product' => $product,
+					'exact'   => true,
+				);
+			}
+
+			$score += $product->is_in_stock() ? 1 : 0;
+			if ( null === $best || $score > $best['score'] ) {
+				$best = array(
+					'product' => $product,
+					'score'   => $score,
+				);
 			}
 		}
 
-		return null;
+		return $best ? array(
+			'product' => $best['product'],
+			'exact'   => false,
+		) : null;
 	}
 
 	/**
@@ -381,19 +402,59 @@ class WCLV_Frontend {
 
 	/* ── Render helpers ────────────────────────────────────────── */
 
+	/**
+	 * Whether an out-of-stock option still links to its product, so shoppers can
+	 * see it or sign up for back-in-stock alerts.
+	 */
+	private static function links_out_of_stock( $opt ) {
+		/**
+		 * Filter whether out-of-stock options link to their product. Return false
+		 * to render them as non-clickable, as before 1.2.8.
+		 *
+		 * @param bool  $link Whether to link.
+		 * @param array $opt  The option being rendered.
+		 */
+		return (bool) apply_filters( 'wclv_link_out_of_stock', true, $opt );
+	}
+
+	/**
+	 * Modifier classes and link state shared by the button and image styles.
+	 *
+	 * @return array{classes:string[],linked:bool}
+	 */
+	private static function option_state( $opt, $base ) {
+		$classes = array( $base );
+		$linked  = ! $opt['is_active'];
+
+		if ( $opt['is_active'] ) {
+			$classes[] = $base . '--active';
+		}
+		if ( ! $opt['in_stock'] ) {
+			if ( ! $opt['is_active'] && self::links_out_of_stock( $opt ) ) {
+				$classes[] = $base . '--out-of-stock';
+			} else {
+				$classes[] = $base . '--disabled';
+				$linked    = false;
+			}
+		}
+		if ( isset( $opt['is_exact'] ) && ! $opt['is_exact'] ) {
+			$classes[] = $base . '--closest';
+		}
+
+		return array(
+			'classes' => $classes,
+			'linked'  => $linked,
+		);
+	}
+
 	private static function render_buttons( $options, $use_images ) {
 		echo '<div class="wclv-options wclv-options--buttons">';
 		foreach ( $options as $opt ) {
-			$classes = array( 'wclv-btn' );
-			if ( $opt['is_active'] ) {
-				$classes[] = 'wclv-btn--active';
-			}
-			if ( ! $opt['in_stock'] ) {
-				$classes[] = 'wclv-btn--disabled';
-			}
+			$state   = self::option_state( $opt, 'wclv-btn' );
+			$classes = $state['classes'];
 
 			$html = '';
-			if ( $opt['is_active'] || ! $opt['in_stock'] ) {
+			if ( ! $state['linked'] ) {
 				$html .= '<span class="' . esc_attr( implode( ' ', $classes ) ) . '">';
 			} else {
 				$html .= '<a href="' . esc_url( $opt['url'] ) . '" class="' . esc_attr( implode( ' ', $classes ) ) . '">';
@@ -405,11 +466,7 @@ class WCLV_Frontend {
 
 			$html .= '<span class="wclv-btn__label">' . esc_html( $opt['term_name'] ) . '</span>';
 
-			if ( $opt['is_active'] || ! $opt['in_stock'] ) {
-				$html .= '</span>';
-			} else {
-				$html .= '</a>';
-			}
+			$html .= $state['linked'] ? '</a>' : '</span>';
 
 			echo wp_kses_post( apply_filters( 'wclv_option_html', $html, $opt ) );
 		}
@@ -420,7 +477,7 @@ class WCLV_Frontend {
 		echo '<div class="wclv-options wclv-options--dropdown">';
 		echo '<select class="wclv-select">';
 		foreach ( $options as $opt ) {
-			$disabled = ! $opt['in_stock'] ? ' disabled' : '';
+			$disabled = ( ! $opt['in_stock'] && ! self::links_out_of_stock( $opt ) ) ? ' disabled' : '';
 			$selected = $opt['is_active'] ? ' selected' : '';
 			$value    = $opt['is_active'] ? '' : esc_url( $opt['url'] );
 			$label    = $opt['term_name'];
@@ -442,15 +499,10 @@ class WCLV_Frontend {
 	private static function render_images( $options ) {
 		echo '<div class="wclv-options wclv-options--images">';
 		foreach ( $options as $opt ) {
-			$classes = array( 'wclv-img-swatch' );
-			if ( $opt['is_active'] ) {
-				$classes[] = 'wclv-img-swatch--active';
-			}
-			if ( ! $opt['in_stock'] ) {
-				$classes[] = 'wclv-img-swatch--disabled';
-			}
+			$state   = self::option_state( $opt, 'wclv-img-swatch' );
+			$classes = $state['classes'];
 
-			$tag = ( $opt['is_active'] || ! $opt['in_stock'] ) ? 'span' : 'a';
+			$tag = $state['linked'] ? 'a' : 'span';
 			$href = ( 'a' === $tag ) ? ' href="' . esc_url( $opt['url'] ) . '"' : '';
 
 			$html  = '<' . $tag . $href . ' class="' . esc_attr( implode( ' ', $classes ) ) . '" title="' . esc_attr( $opt['term_name'] ) . '">';
