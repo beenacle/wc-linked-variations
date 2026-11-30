@@ -82,7 +82,11 @@ add_action( 'init', function () {
 register_activation_hook( __FILE__, array( 'WCLV_Activator', 'activate' ) );
 register_deactivation_hook( __FILE__, array( 'WCLV_Deactivator', 'deactivate' ) );
 
+add_filter( 'wpmu_drop_tables', array( 'WCLV_Activator', 'drop_site_table' ) );
+
 add_action( 'plugins_loaded', function () {
+	WCLV_Activator::maybe_upgrade();
+
 	if ( ! wclv_check_woocommerce() ) {
 		return;
 	}
