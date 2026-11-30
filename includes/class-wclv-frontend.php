@@ -81,7 +81,8 @@ class WCLV_Frontend {
 		}
 
 		$current_id      = $current_product->get_id();
-		$current_attrs   = self::get_product_attribute_values( $current_product, $attributes );
+		$term_map        = self::get_term_map( array_merge( array_keys( $products ), array( $current_id ) ), $attributes );
+		$current_attrs   = self::get_product_attribute_values( $current_id, $attributes, $term_map );
 		$style           = $group->style ?: 'button';
 		$show_image      = (bool) $group->show_image;
 
@@ -93,7 +94,7 @@ class WCLV_Frontend {
 			$taxonomy = get_taxonomy( $attribute_slug );
 			$label    = $taxonomy ? $taxonomy->labels->singular_name : $attribute_slug;
 
-			$options     = self::build_options( $attribute_slug, $attributes, $current_attrs, $products, $current_id );
+			$options     = self::build_options( $attribute_slug, $attributes, $current_attrs, $products, $current_id, $term_map );
 			$use_images  = $show_image && 0 === $i;
 
 			if ( empty( $options ) ) {
@@ -129,13 +130,13 @@ class WCLV_Frontend {
 	 * Each option:
 	 *   term_name, term_slug, product_id, url, is_active, in_stock, thumbnail_url, menu_order
 	 */
-	private static function build_options( $attribute_slug, $all_attributes, $current_attrs, $products, $current_id ) {
+	private static function build_options( $attribute_slug, $all_attributes, $current_attrs, $products, $current_id, $term_map ) {
 		$seen    = array();
 		$options = array();
 
 		foreach ( $products as $pid => $product ) {
-			$terms = wp_get_post_terms( $pid, $attribute_slug );
-			if ( is_wp_error( $terms ) || empty( $terms ) ) {
+			$terms = self::terms_for( $term_map, $pid, $attribute_slug );
+			if ( empty( $terms ) ) {
 				continue;
 			}
 
@@ -152,7 +153,7 @@ class WCLV_Frontend {
 				$pid     = $current_id;
 				$product = isset( $products[ $current_id ] ) ? $products[ $current_id ] : $product;
 			} else {
-				$target = self::find_matching_product( $attribute_slug, $term->slug, $all_attributes, $current_attrs, $products );
+				$target = self::find_matching_product( $attribute_slug, $term->slug, $all_attributes, $current_attrs, $products, $term_map );
 				if ( ! $target ) {
 					continue;
 				}
@@ -266,10 +267,10 @@ class WCLV_Frontend {
 	 * all the *other* current attribute values but has the desired term
 	 * for the switching attribute.
 	 */
-	private static function find_matching_product( $switching_attr, $desired_term_slug, $all_attributes, $current_attrs, $products ) {
+	private static function find_matching_product( $switching_attr, $desired_term_slug, $all_attributes, $current_attrs, $products, $term_map ) {
 		foreach ( $products as $pid => $product ) {
-			$p_terms = wp_get_post_terms( $pid, $switching_attr );
-			if ( is_wp_error( $p_terms ) || empty( $p_terms ) ) {
+			$p_terms = self::terms_for( $term_map, $pid, $switching_attr );
+			if ( empty( $p_terms ) ) {
 				continue;
 			}
 
@@ -289,8 +290,8 @@ class WCLV_Frontend {
 				if ( $attr_slug === $switching_attr ) {
 					continue;
 				}
-				$other_terms = wp_get_post_terms( $pid, $attr_slug );
-				if ( is_wp_error( $other_terms ) || empty( $other_terms ) ) {
+				$other_terms = self::terms_for( $term_map, $pid, $attr_slug );
+				if ( empty( $other_terms ) ) {
 					$matches_others = false;
 					break;
 				}
@@ -334,15 +335,48 @@ class WCLV_Frontend {
 	/**
 	 * Get current product's term slug for each linked attribute.
 	 */
-	private static function get_product_attribute_values( $product, $attributes ) {
+	private static function get_product_attribute_values( $product_id, $attributes, $term_map ) {
 		$values = array();
 		foreach ( $attributes as $attr_slug ) {
-			$terms = wp_get_post_terms( $product->get_id(), $attr_slug );
-			if ( ! is_wp_error( $terms ) && ! empty( $terms ) ) {
+			$terms = self::terms_for( $term_map, $product_id, $attr_slug );
+			if ( ! empty( $terms ) ) {
 				$values[ $attr_slug ] = $terms[0]->slug;
 			}
 		}
 		return $values;
+	}
+
+	/**
+	 * Load every product's terms for the linked attributes up front: one query
+	 * per attribute instead of one per product, option and comparison.
+	 *
+	 * Queried per taxonomy, with wp_get_post_terms()' defaults, so terms come
+	 * back in the same order as before (WooCommerce only applies its custom
+	 * attribute ordering to single-taxonomy queries).
+	 *
+	 * @param int[]    $product_ids Product IDs.
+	 * @param string[] $attributes  Attribute taxonomies.
+	 * @return array<int, array<string, WP_Term[]>> Terms keyed by product ID, then taxonomy.
+	 */
+	private static function get_term_map( $product_ids, $attributes ) {
+		$map         = array();
+		$product_ids = array_values( array_unique( array_map( 'intval', $product_ids ) ) );
+
+		foreach ( $attributes as $attr_slug ) {
+			$terms = wp_get_object_terms( $product_ids, $attr_slug, array( 'fields' => 'all_with_object_id' ) );
+			if ( is_wp_error( $terms ) ) {
+				continue;
+			}
+			foreach ( $terms as $term ) {
+				$map[ (int) $term->object_id ][ $attr_slug ][] = $term;
+			}
+		}
+
+		return $map;
+	}
+
+	private static function terms_for( $term_map, $product_id, $attr_slug ) {
+		return isset( $term_map[ (int) $product_id ][ $attr_slug ] ) ? $term_map[ (int) $product_id ][ $attr_slug ] : array();
 	}
 
 	/* ── Render helpers ────────────────────────────────────────── */
