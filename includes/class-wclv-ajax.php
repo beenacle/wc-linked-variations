@@ -112,7 +112,7 @@ class WCLV_Ajax {
 
 		$taxonomy = isset( $_GET['taxonomy'] ) ? sanitize_text_field( wp_unslash( $_GET['taxonomy'] ) ) : '';
 
-		if ( empty( $taxonomy ) || ! taxonomy_exists( $taxonomy ) ) {
+		if ( ! isset( WCLV_Admin_Meta::get_selectable_taxonomies()[ $taxonomy ] ) ) {
 			wp_send_json( array( 'results' => array() ) );
 		}
 
