@@ -6,7 +6,7 @@ Tested up to: 6.9
 Requires PHP: 7.4
 WC requires at least: 6.0
 WC tested up to: 10.6.2
-Stable tag: 1.2.5
+Stable tag: 1.2.6
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,6 +44,11 @@ Yes. When creating a group, select multiple attributes and the plugin will rende
 Yes. Use the `[wclv_links]` shortcode inside any page builder element.
 
 == Changelog ==
+
+= 1.2.6 =
+* Fix: the current product's value is now always highlighted as selected in each switcher row. Previously it showed as a plain link back to the same page whenever another product in the group with the same value was listed first
+* Fix: only published groups are shown on the storefront. Draft, pending and trashed groups (including `[wclv_links group_id="…"]`) no longer render; publish a group to make it live
+* Security: linked-variation groups now use WooCommerce's product capabilities, so only users who can manage products (administrators and shop managers) can create or edit them. Contributors and authors can no longer create groups; editors without product permissions lose access too
 
 = 1.2.5 =
 * Product selection: the admin picker now matches SKUs as well as product names, with SKU matches listed first, so products in a series that differ only by SKU can be found by typing it
