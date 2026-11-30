@@ -49,12 +49,9 @@ class WCLV_Shortcode {
 				return '';
 			}
 
-			if ( 'taxonomy' === $group->product_source ) {
-				$group->resolved_product_ids = array_map( 'intval', WCLV_Database::resolve_taxonomy_products( $group ) );
-			} else {
-				$group->resolved_product_ids = array_map( 'intval', maybe_unserialize( $group->product_ids ) );
-			}
-			$groups = array( $group );
+			$index                       = WCLV_Index::get();
+			$group->resolved_product_ids = isset( $index['groups'][ $group_id ] ) ? $index['groups'][ $group_id ] : array();
+			$groups                      = array( $group );
 		} else {
 			$groups = WCLV_Database::get_groups_for_product( $product_id );
 		}

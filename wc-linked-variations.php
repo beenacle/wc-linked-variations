@@ -90,6 +90,7 @@ add_action( 'plugins_loaded', function () {
 	WCLV_Post_Type::init();
 	WCLV_Admin_Meta::init();
 	WCLV_Ajax::init();
+	WCLV_Index::init();
 	WCLV_Frontend::init();
 	WCLV_Shortcode::init();
 

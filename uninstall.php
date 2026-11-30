@@ -25,3 +25,4 @@ foreach ( $posts as $post_id ) {
 
 // Plugin options.
 delete_option( 'wclv_iconic_import_dismissed' );
+delete_option( 'wclv_product_group_index' );
