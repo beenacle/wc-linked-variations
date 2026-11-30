@@ -2,11 +2,11 @@
 Contributors: beenacle
 Tags: woocommerce, linked products, variations, product linking, swatches
 Requires at least: 5.9
-Tested up to: 6.9
+Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 6.0
-WC tested up to: 10.6.2
-Stable tag: 1.2.9
+WC tested up to: 11.3.1
+Stable tag: 1.2.10
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,6 +44,10 @@ Yes. When creating a group, select multiple attributes and the plugin will rende
 Yes. Use the `[wclv_links]` shortcode inside any page builder element.
 
 == Changelog ==
+
+= 1.2.10 =
+* Performance: a group's products, their meta and terms, and term ordering are now loaded in bulk. On a 50-product group the plugin's database queries per product page dropped from 176 to 10, making its overhead close to zero
+* Tested with WordPress 7.1 and WooCommerce 11.3.1
 
 = 1.2.9 =
 * Database: the plugin now records its schema version and creates or updates its table automatically on the next page load after an update, instead of only on activation. On multisite, each site gets its table the first time it loads the plugin (previously only the site where it was activated did), and a deleted site's table is dropped with it

@@ -68,6 +68,9 @@ class WCLV_Frontend {
 			return;
 		}
 
+		// Load every product's post, meta and terms in a few queries instead of several per product.
+		_prime_post_caches( array_map( 'intval', $product_ids ), true, true );
+
 		$products = array();
 		foreach ( $product_ids as $pid ) {
 			$p = wc_get_product( $pid );
@@ -388,6 +391,7 @@ class WCLV_Frontend {
 	 */
 	private static function get_term_map( $product_ids, $attributes ) {
 		$map         = array();
+		$term_ids    = array();
 		$product_ids = array_values( array_unique( array_map( 'intval', $product_ids ) ) );
 
 		foreach ( $attributes as $attr_slug ) {
@@ -397,7 +401,13 @@ class WCLV_Frontend {
 			}
 			foreach ( $terms as $term ) {
 				$map[ (int) $term->object_id ][ $attr_slug ][] = $term;
+				$term_ids[]                                     = (int) $term->term_id;
 			}
+		}
+
+		// Term order is read per option from term meta; load it for all terms at once.
+		if ( ! empty( $term_ids ) ) {
+			update_termmeta_cache( array_unique( $term_ids ) );
 		}
 
 		return $map;
