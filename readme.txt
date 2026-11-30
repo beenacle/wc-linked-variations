@@ -6,7 +6,7 @@ Tested up to: 6.9
 Requires PHP: 7.4
 WC requires at least: 6.0
 WC tested up to: 10.6.2
-Stable tag: 1.2.6
+Stable tag: 1.2.7
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,6 +44,10 @@ Yes. When creating a group, select multiple attributes and the plugin will rende
 Yes. Use the `[wclv_links]` shortcode inside any page builder element.
 
 == Changelog ==
+
+= 1.2.7 =
+* Performance: product pages no longer load every group and re-resolve every taxonomy-based group on each view. Group membership is cached in a single index that is rebuilt only when a group is saved, published or deleted, or when a product's status or terms change in a taxonomy a group uses
+* Performance: the switcher loads each linked attribute's terms for the whole group in one query instead of looking them up per product and per option (a 50-product group went from about 600 term lookups per page view to 2 queries)
 
 = 1.2.6 =
 * Fix: the current product's value is now always highlighted as selected in each switcher row. Previously it showed as a plain link back to the same page whenever another product in the group with the same value was listed first

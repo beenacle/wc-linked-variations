@@ -43,12 +43,15 @@ class WCLV_Database {
 		} else {
 			$wpdb->insert( $table, $row, $format );
 		}
+
+		WCLV_Index::flush();
 	}
 
 	public static function delete( $post_id ) {
 		global $wpdb;
 		$table = self::table_name();
 		$wpdb->delete( $table, array( 'post_id' => $post_id ), array( '%d' ) );
+		WCLV_Index::flush();
 	}
 
 	/**
@@ -59,36 +62,46 @@ class WCLV_Database {
 	}
 
 	/**
-	 * Find all published groups that contain a given product ID.
+	 * All groups whose post is published, oldest first.
 	 */
-	public static function get_groups_for_product( $product_id ) {
+	public static function get_published_groups() {
 		global $wpdb;
-		$table  = self::table_name();
-		$groups = array();
+		$table = self::table_name();
 
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT g.* FROM {$table} g
 				INNER JOIN {$wpdb->posts} p ON p.ID = g.post_id
-				WHERE p.post_type = %s AND p.post_status = 'publish'",
+				WHERE p.post_type = %s AND p.post_status = 'publish'
+				ORDER BY g.id",
 				WCLV_Post_Type::POST_TYPE
 			)
 		);
-		if ( ! $rows ) {
-			return $groups;
+
+		return $rows ? $rows : array();
+	}
+
+	/**
+	 * Find all published groups that contain a given product ID.
+	 */
+	public static function get_groups_for_product( $product_id ) {
+		global $wpdb;
+		$table = self::table_name();
+		$index = WCLV_Index::get();
+
+		$group_ids = isset( $index['products'][ (int) $product_id ] ) ? $index['products'][ (int) $product_id ] : array();
+		if ( empty( $group_ids ) ) {
+			return array();
 		}
 
-		foreach ( $rows as $row ) {
-			if ( 'taxonomy' === $row->product_source ) {
-				$product_ids = self::resolve_taxonomy_products( $row );
-			} else {
-				$product_ids = maybe_unserialize( $row->product_ids );
-			}
+		$placeholders = implode( ',', array_fill( 0, count( $group_ids ), '%d' ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- placeholders are built above.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE post_id IN ({$placeholders}) ORDER BY id", $group_ids ) );
 
-			if ( is_array( $product_ids ) && in_array( (int) $product_id, array_map( 'intval', $product_ids ), true ) ) {
-				$row->resolved_product_ids = array_map( 'intval', $product_ids );
-				$groups[]                  = $row;
-			}
+		$groups = array();
+		foreach ( (array) $rows as $row ) {
+			$row->resolved_product_ids = isset( $index['groups'][ (int) $row->post_id ] ) ? $index['groups'][ (int) $row->post_id ] : array();
+			$groups[]                  = $row;
 		}
 
 		return $groups;
