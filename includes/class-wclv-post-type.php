@@ -53,7 +53,9 @@ class WCLV_Post_Type {
 			'public'             => false,
 			'show_ui'            => true,
 			'show_in_menu'       => 'edit.php?post_type=product',
-			'capability_type'    => 'post',
+			// Same capabilities as products, so only users who can manage products (admins, shop managers) can edit groups.
+			'capability_type'    => 'product',
+			'map_meta_cap'       => true,
 			'supports'           => array( 'title' ),
 			'has_archive'        => false,
 			'rewrite'            => false,

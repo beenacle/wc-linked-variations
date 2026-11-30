@@ -52,14 +52,28 @@ class WCLV_Database {
 	}
 
 	/**
-	 * Find all groups that contain a given product ID.
+	 * Whether a group's post is published, so drafts, pending and trashed groups stay off the storefront.
+	 */
+	public static function is_group_published( $post_id ) {
+		return WCLV_Post_Type::POST_TYPE === get_post_type( $post_id ) && 'publish' === get_post_status( $post_id );
+	}
+
+	/**
+	 * Find all published groups that contain a given product ID.
 	 */
 	public static function get_groups_for_product( $product_id ) {
 		global $wpdb;
 		$table  = self::table_name();
 		$groups = array();
 
-		$rows = $wpdb->get_results( "SELECT * FROM {$table}" );
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT g.* FROM {$table} g
+				INNER JOIN {$wpdb->posts} p ON p.ID = g.post_id
+				WHERE p.post_type = %s AND p.post_status = 'publish'",
+				WCLV_Post_Type::POST_TYPE
+			)
+		);
 		if ( ! $rows ) {
 			return $groups;
 		}

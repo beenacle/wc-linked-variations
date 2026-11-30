@@ -145,9 +145,13 @@ class WCLV_Frontend {
 				continue;
 			}
 
-			$is_active = ( (int) $pid === (int) $current_id );
+			// The current product's own value is active regardless of which product in the group carries it first.
+			$is_active = isset( $current_attrs[ $attribute_slug ] ) && $term->slug === $current_attrs[ $attribute_slug ];
 
-			if ( ! $is_active ) {
+			if ( $is_active ) {
+				$pid     = $current_id;
+				$product = isset( $products[ $current_id ] ) ? $products[ $current_id ] : $product;
+			} else {
 				$target = self::find_matching_product( $attribute_slug, $term->slug, $all_attributes, $current_attrs, $products );
 				if ( ! $target ) {
 					continue;

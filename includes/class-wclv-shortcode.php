@@ -44,7 +44,7 @@ class WCLV_Shortcode {
 		$group_id = absint( $atts['group_id'] );
 
 		if ( $group_id ) {
-			$group = WCLV_Database::get_group_by_post_id( $group_id );
+			$group = WCLV_Database::is_group_published( $group_id ) ? WCLV_Database::get_group_by_post_id( $group_id ) : null;
 			if ( ! $group ) {
 				return '';
 			}
