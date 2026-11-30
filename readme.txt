@@ -6,7 +6,7 @@ Tested up to: 6.9
 Requires PHP: 7.4
 WC requires at least: 6.0
 WC tested up to: 10.6.2
-Stable tag: 1.2.7
+Stable tag: 1.2.8
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,6 +44,11 @@ Yes. When creating a group, select multiple attributes and the plugin will rende
 Yes. Use the `[wclv_links]` shortcode inside any page builder element.
 
 == Changelog ==
+
+= 1.2.8 =
+* Switcher: a value with no exact match for the current selection is now shown instead of hidden, linking to the closest match (the product sharing the most of the current values, with earlier attributes taking priority and in-stock products preferred). These options get a dashed border (`wclv-btn--closest` / `wclv-img-swatch--closest`). Return false from the new `wclv_link_closest_match` filter to hide them as before
+* Switcher: out-of-stock options now link to their product, so shoppers can view it or sign up for back-in-stock alerts. They stay dimmed and struck through, using the new `wclv-btn--out-of-stock` / `wclv-img-swatch--out-of-stock` classes; in the dropdown style they are no longer disabled. Return false from the new `wclv_link_out_of_stock` filter to make them non-clickable as before
+* Options passed to the `wclv_group_products` and `wclv_option_html` filters now include `is_exact`
 
 = 1.2.7 =
 * Performance: product pages no longer load every group and re-resolve every taxonomy-based group on each view. Group membership is cached in a single index that is rebuilt only when a group is saved, published or deleted, or when a product's status or terms change in a taxonomy a group uses
