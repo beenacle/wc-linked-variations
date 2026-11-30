@@ -6,7 +6,7 @@ Tested up to: 6.9
 Requires PHP: 7.4
 WC requires at least: 6.0
 WC tested up to: 10.6.2
-Stable tag: 1.2.4
+Stable tag: 1.2.5
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,6 +44,10 @@ Yes. When creating a group, select multiple attributes and the plugin will rende
 Yes. Use the `[wclv_links]` shortcode inside any page builder element.
 
 == Changelog ==
+
+= 1.2.5 =
+* Product selection: the admin picker now matches SKUs as well as product names, with SKU matches listed first, so products in a series that differ only by SKU can be found by typing it
+* Product selection: each product in the picker shows its SKU alongside its name and ID, making near-identical names easy to tell apart
 
 = 1.2.4 =
 * Fix: variation selectors now respect custom term ordering created by third-party term-ordering plugins (e.g. Post Types Order / Taxonomy Terms Order), which store the position under the generic `order` term meta key. Term ordering is read from WooCommerce's native `order_{taxonomy}` key first and falls back to `order`, so both native and plugin-driven ordering are honoured

@@ -123,10 +123,9 @@ class WCLV_Admin_Meta {
 					$product = wc_get_product( $pid );
 					if ( $product ) {
 						printf(
-							'<option value="%d" selected>%s (#%d)</option>',
+							'<option value="%d" selected>%s</option>',
 							esc_attr( $pid ),
-							esc_html( $product->get_name() ),
-							esc_html( $pid )
+							esc_html( WCLV_Ajax::product_label( $product ) )
 						);
 					}
 				}

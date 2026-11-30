@@ -35,24 +35,42 @@ class WCLV_Ajax {
 			array( 'publish', 'pending', 'draft', 'future', 'private' )
 		);
 
-		$args = array(
+		$limit = 30;
+		$base  = array(
 			'post_type'      => 'product',
 			'post_status'    => $statuses,
-			'posts_per_page' => 30,
-			's'              => $term,
+			'posts_per_page' => $limit,
 			'fields'         => 'ids',
 		);
 
-		$query   = new WP_Query( $args );
+		// SKU matches first: product series often share near-identical names and differ only by SKU.
+		$sku_ids = get_posts(
+			$base + array(
+				'meta_key'   => '_sku', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_query_meta_key
+				'orderby'    => 'meta_value',
+				'order'      => 'ASC',
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_query_meta_query
+					array(
+						'key'     => '_sku',
+						'value'   => $term,
+						'compare' => 'LIKE',
+					),
+				),
+			)
+		);
+
+		$text_ids = get_posts( $base + array( 's' => $term ) );
+
+		$ids     = array_slice( array_unique( array_merge( $sku_ids, $text_ids ) ), 0, $limit );
 		$results = array();
 
-		foreach ( $query->posts as $pid ) {
+		foreach ( $ids as $pid ) {
 			$product = wc_get_product( $pid );
 			if ( ! $product ) {
 				continue;
 			}
 
-			$text   = sprintf( '%s (#%d)', $product->get_name(), $pid );
+			$text   = self::product_label( $product );
 			$status = get_post_status( $pid );
 			if ( 'publish' !== $status ) {
 				$status_obj = get_post_status_object( $status );
@@ -66,6 +84,20 @@ class WCLV_Ajax {
 		}
 
 		wp_send_json( array( 'results' => $results ) );
+	}
+
+	/**
+	 * Selector label for a product: name, ID, and SKU when set.
+	 *
+	 * @param WC_Product $product Product.
+	 * @return string
+	 */
+	public static function product_label( $product ) {
+		$sku = $product->get_sku();
+
+		return '' !== $sku
+			? sprintf( '%s (#%d, SKU: %s)', $product->get_name(), $product->get_id(), $sku )
+			: sprintf( '%s (#%d)', $product->get_name(), $product->get_id() );
 	}
 
 	/**
