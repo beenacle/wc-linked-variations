@@ -2,10 +2,10 @@
 Contributors: beenacle
 Tags: woocommerce, linked products, variations, product linking, swatches
 Requires at least: 5.9
-Tested up to: 6.9
+Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 6.0
-WC tested up to: 10.6.2
+WC tested up to: 11.3.1
 Stable tag: 1.2.9
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
