@@ -58,6 +58,22 @@
 	text-decoration: line-through;
 }
 
+/* Out of stock but still links to the product. */
+.wclv-btn--out-of-stock {
+	opacity: 0.5;
+	text-decoration: line-through;
+}
+
+.wclv-btn--out-of-stock:hover {
+	opacity: 0.75;
+	text-decoration: line-through;
+}
+
+/* No product matches all current selections; links to the closest match. */
+.wclv-btn--closest {
+	border-style: dashed;
+}
+
 .wclv-btn__img {
 	width: 32px;
 	height: 32px;
@@ -127,6 +143,18 @@
 	opacity: 0.5;
 	cursor: not-allowed;
 	pointer-events: none;
+}
+
+.wclv-img-swatch--out-of-stock {
+	opacity: 0.5;
+}
+
+.wclv-img-swatch--out-of-stock:hover {
+	opacity: 0.75;
+}
+
+.wclv-img-swatch--closest {
+	border-style: dashed;
 }
 
 .wclv-img-swatch__label {
